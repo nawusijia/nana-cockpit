@@ -1,0 +1,14 @@
+.transfer/
+.env*
+*.log
+*.tmp
+*.bak
+node_modules/
+__pycache__/
+*.pyc
+crew-goals.json
+data/
+backup/
+.runtime/
+.DS_Store
+Thumbs.db
