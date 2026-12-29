@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><title>同步本浏览器审批提醒</title>
+<script>
+let destination;
+function send(){
+ if(!destination)return;
+ let keys=[];
+ try{keys=JSON.parse(localStorage.getItem('cockpit.read.v1')||'[]')}catch{}
+ parent.postMessage({type:'cockpit.read.v1',keys},destination);
+}
+addEventListener('message',e=>{
+ if(parent===window||e.source!==parent||e.data!=='cockpit.read.query')return;
+ const remote=location.protocol==='https:'&&location.port==='18876'&&new URL(e.origin).hostname===location.hostname&&e.origin.startsWith('https://');
+ if(!remote&&!['http://127.0.0.1:47800','http://localhost:47800'].includes(e.origin))return;
+ destination=e.origin;send()
+});
+addEventListener('storage',e=>{if(e.key==='cockpit.read.v1')send()});
+</script>

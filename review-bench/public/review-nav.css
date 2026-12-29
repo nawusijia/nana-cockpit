@@ -1,0 +1,104 @@
+/* 左右两栏等宽，换平台或项目名很长时，入口仍留在同一位置。 */
+.review-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  margin: 0 auto;
+  padding: 12px clamp(14px, 2vw, 32px);
+  border-bottom: 1px solid var(--line);
+}
+.review-head .brand { white-space: nowrap; }
+.review-actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
+.review-actions > * { white-space: nowrap; }
+.review-actions button, .review-actions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0 14px;
+  color: inherit;
+  font-size: 15px;
+  text-decoration: none;
+}
+.review-actions a:hover, .review-actions button:hover { border-color: currentColor; }
+.review-nav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: clamp(480px, 100vw - 760px, 684px);
+  gap: 14px;
+  font: 700 19px/1.2 "Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif;
+}
+.mode-video  { --accent: light-dark(#087457, #88ebc7); }
+.mode-images { --accent: light-dark(#975305, #ffca70); }
+.mode-script { --accent: light-dark(#6741b4, #c9b2ff); }
+.mode-web    { --accent: light-dark(#09669f, #85d2ff); }
+.review-nav > * {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  border-radius: 11px;
+  border: 1px solid color-mix(in srgb, var(--accent) 54%, transparent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.review-nav svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.review-nav [aria-current] {
+  background: var(--accent);
+  color: light-dark(white, #121519);
+  border-color: var(--accent);
+  cursor: default;
+}
+.review-nav a:hover {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  border-color: var(--accent);
+}
+.review-nav a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+@media (max-width: 1280px) {
+  .review-head .brand .quiet { display: none; }
+  .review-actions { gap: 6px; }
+  .review-actions button, .review-actions a { font-size: 14px; padding: 0 8px; }
+}
+@media (max-width: 1160px) {
+  .review-head { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 10px 14px; }
+  .review-nav { grid-area: 1 / 1 / 2 / -1; width: min(100%, 620px); justify-self: center; }
+}
+@media (max-width: 540px) {
+  .review-nav { font-size: 16px; gap: 8px; }
+  .review-nav > * { min-height: 46px; gap: 6px; }
+  .review-nav svg { width: 20px; height: 20px; }
+  .review-head .brand { font-size: 17px; }
+  .review-head .brand h1 { font-size: 15px; }
+  .review-actions button, .review-actions a { font-size: 13px; padding: 0 8px; }
+  .bar .review-head .brand { display: none; }
+  .bar .review-actions { grid-column: 1 / -1; justify-content: space-between; }
+  .bar .in { padding-block: 6px; gap: 6px; font-size: 14px; }
+  .bar .in .stat { font-size: 12px; }
+  .bar .in .seg button { padding: 0 9px; }
+  .bar .in #pick { flex-basis: 135px; }
+}
+@media (max-width: 420px) {
+  .review-nav svg { display: none; }
+}
+@media (max-width: 390px) {
+  .review-nav { font-size: 15px; gap: 6px; }
+  .review-nav > * { gap: 4px; }
+  .review-head .brand-mark { display: none; }
+  .review-head:has(#choose) .brand { display: none; }
+  .review-head:has(#choose) .review-actions { grid-column: 1 / -1; justify-content: space-between; }
+}

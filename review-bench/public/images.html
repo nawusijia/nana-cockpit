@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>看图台</title>
+<style>
+/* 看图台：和时间线批注工具同一个服务（127.0.0.1:8876/images.html）。
+   像一张中性灰的看片台：一组图排成网格，点开大图可以画红圈、写批注、标“选这张”。 */
+:root{color-scheme:dark;--desk:#16171a;--panel:#1f2125;--card:#26282d;--ink:#ecebe7;--mute:#9b9a95;--line:#34363c;--red:#ff3b30;--gold:#ffcc33;
+--sans:"Microsoft YaHei","PingFang SC","Noto Sans SC",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--desk);color:var(--ink);font:16px/1.6 var(--sans);overflow-x:clip}
+button,select,textarea,input{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.bar{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--desk) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.bar .in{max-width:1680px;margin:0 auto;padding:10px max(2vw,14px);display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center}
+.brand{font:700 20px/1.1 var(--sans);display:flex;align-items:center;gap:8px;letter-spacing:.02em}
+.brand i{width:18px;height:14px;border:2px solid var(--ink);border-radius:3px;position:relative}
+.brand i::after{content:"";position:absolute;left:3px;right:3px;bottom:2px;height:4px;background:var(--gold);border-radius:1px}
+select,.btn{height:44px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:0 12px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;color:var(--ink)}
+.btn:hover,select:hover{border-color:#55585f}
+.btn[aria-pressed=true]{background:var(--ink);color:var(--desk);border-color:var(--ink)}
+.stat{color:var(--mute);font-size:14px;white-space:nowrap}
+#pick{flex:1 1 260px;max-width:100%;text-overflow:ellipsis}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{height:42px;border:0;background:var(--card);padding:0 12px;cursor:pointer;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--desk)}
+.chips{max-width:1680px;margin:0 auto;padding:0 max(2vw,14px) 10px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.chips a{flex:none;font-size:14px;color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:99px;padding:4px 12px;background:var(--card)}
+.chips a b{color:var(--gold);font-weight:700;margin-left:4px}
+.add{max-width:1680px;margin:0 auto;padding:0 max(2vw,14px) 12px;display:none;gap:8px;flex-wrap:wrap}
+.add.on{display:flex}.add input{height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card);font-size:16px}
+.add input[name=folder]{flex:1 1 420px}
+main{max-width:1680px;margin:0 auto;padding:18px max(2vw,14px) 80px}
+.empty{color:var(--mute);padding:60px 0;text-align:center}
+section{margin:0 0 42px;scroll-margin-top:var(--review-offset,120px)}
+section h2{font-size:20px;margin:0 0 4px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+section h2 small{font-size:14px;color:var(--mute);font-weight:400}
+section .snote{color:var(--mute);font-size:14px;margin:0 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--tile,340px)),1fr));gap:14px;margin-top:10px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;cursor:zoom-in;position:relative;display:flex;flex-direction:column;transition:border-color .15s,transform .15s}
+.tile:hover,.tile:focus-visible{border-color:#6a6d74;outline:none}
+.tile.picked{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+.tile .ph{position:relative;background:#0d0d0f;aspect-ratio:16/9;display:grid;place-items:center}
+.tile img{display:block;width:100%;height:100%;object-fit:contain}
+.tile .lab{position:absolute;left:8px;top:8px;background:#000c;color:var(--gold);font-weight:700;font-size:15px;padding:2px 10px;border-radius:7px}
+.tile .lab.ref{color:#fff;background:#3a3d44}
+.tile .star{position:absolute;right:8px;top:8px;width:44px;height:44px;border-radius:10px;border:0;background:#000a;color:#fff;font-size:22px;cursor:pointer;display:grid;place-items:center}
+.tile .star[aria-pressed=true]{background:var(--gold);color:#1a1a1a}
+.tile .txt{padding:8px 12px 10px;font-size:14px;line-height:1.5;color:var(--mute);min-height:38px}
+.tile .txt p{margin:0;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tile .txt .rp{margin-top:4px;color:#8fd0ff}
+.tile .miss{color:var(--mute);font-size:14px}
+.ovl{position:absolute;inset:0;pointer-events:none}
+.ring{position:absolute;border:3px solid var(--red);border-radius:50%;box-shadow:0 0 0 1px #0006,inset 0 0 0 1px #0006}
+.tile .ring{border-width:2px}
+/* —— 大图 —— */
+.lb{position:fixed;inset:0;z-index:60;background:#0b0b0dF2;display:none;grid-template-columns:minmax(0,1fr) 380px}
+.lb.on{display:grid}
+.stage{position:relative;display:grid;place-items:center;padding:16px;min-height:0;overflow:hidden}
+.frame{position:relative;display:inline-block;cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none;line-height:0}
+.frame img{display:block;max-width:calc(100vw - 380px - 32px);max-height:calc(100vh - 32px);-webkit-user-drag:none}
+.nav{position:absolute;top:50%;transform:translateY(-50%);width:52px;height:72px;border:0;border-radius:12px;background:#0009;color:#fff;font-size:28px;cursor:pointer}
+.nav:hover{background:#000d}.nav.prev{left:12px}.nav.next{right:12px}
+.side{background:var(--panel);border-left:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:12px;overflow:auto}
+.side .top{display:flex;align-items:center;gap:8px}
+.side h3{margin:0;font-size:18px;flex:1}
+.side h3 small{display:block;font-size:13px;color:var(--mute);font-weight:400;word-break:break-all}
+.x{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:20px}
+.pick{height:52px;border-radius:12px;border:2px solid var(--gold);background:transparent;color:var(--gold);font-weight:700;font-size:17px;cursor:pointer}
+.pick[aria-pressed=true]{background:var(--gold);color:#1a1a1a}
+.side textarea{width:100%;min-height:84px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;resize:vertical;font-size:15px;line-height:1.55;outline:none}
+.side textarea:focus-visible{border-color:var(--ink)}
+.notes-list{display:flex;flex-direction:column;gap:8px;max-height:36vh;overflow:auto;padding-right:2px}
+.ncard{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+.ncard .nhead{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute)}
+.ncard .nhead .ndel{margin-left:auto;border:0;background:transparent;color:var(--mute);cursor:pointer;padding:2px 6px;border-radius:6px;font-size:12px}
+.ncard .nhead .ndel:hover{background:#3a2426;color:#ff8a80}
+.ncard textarea{min-height:52px;padding:6px 8px;font-size:14px;background:var(--desk);border-color:transparent}
+.ncard textarea:focus-visible{border-color:var(--ink)}
+.nnew{display:flex;flex-direction:column;gap:8px}
+.nnew-bar{display:flex;gap:8px;align-items:center}
+.nnew-bar .btn-add{height:40px;flex:1;border:0;border-radius:10px;background:var(--ink);color:var(--desk);font-weight:700;cursor:pointer;font-size:15px}
+.nnew-bar .btn-add:hover{opacity:.9}
+.tile .txt .nbadge{display:inline-block;font-size:12px;color:var(--gold);margin-right:6px;font-weight:700}
+.rings{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute);flex-wrap:wrap}
+.rings button{height:36px;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:0 10px;cursor:pointer;font-size:14px}
+.reply{font-size:15px;line-height:1.6;background:#1b3347;border-radius:10px;padding:10px 12px;white-space:pre-wrap}
+.reply b{display:block;font-size:12px;color:#8fd0ff}
+.tip{font-size:13px;color:var(--mute);line-height:1.6}
+.save{font-size:13px;color:var(--mute);margin-top:auto}
+@media(max-width:899px){
+  .lb{grid-template-columns:1fr;grid-template-rows:minmax(0,62vh) auto;overflow:auto}
+  .frame img{max-width:calc(100vw - 24px);max-height:calc(62vh - 24px)}
+  .side{border-left:0;border-top:1px solid var(--line)}
+  .nav{width:44px;height:60px;font-size:22px}
+}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--desk);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:80}
+.toast.on{opacity:1}
+</style>
+<link rel="stylesheet" href="/review-nav.css">
+<script src="/review-start.js"></script>
+<script src="/review-pad.js?v=1223b"></script>
+<script defer src="/review-nav.js"></script>
+</head>
+<body>
+<header class="bar">
+  <div class="review-head">
+    <div class="brand"><i></i>看图台</div>
+    <nav class="review-nav" data-current="images" aria-label="评审平台"></nav>
+    <div class="review-actions">
+      <button class="btn" id="copy">复制全部批注</button>
+      <a class="btn" id="export" href="#">导出文档</a>
+      <button class="btn" id="addBtn">＋ 添加图集</button>
+    </div>
+  </div>
+  <div class="in">
+    <select id="pick" aria-label="选择图集"></select>
+    <span class="stat" id="stat"></span>
+    <div class="seg" role="group" aria-label="筛选">
+      <button data-f="all" aria-pressed="true">全部</button><button data-f="picked" aria-pressed="false">只看选中</button><button data-f="noted" aria-pressed="false">有批注</button>
+    </div>
+    <div class="seg" role="group" aria-label="图片大小">
+      <button data-z="260" aria-pressed="false">小</button><button data-z="340" aria-pressed="true">中</button><button data-z="520" aria-pressed="false">大</button>
+    </div>
+  </div>
+  <form class="add" id="add">
+    <input name="folder" placeholder="图片文件夹的本机完整路径（子文件夹会各成一组）" required>
+    <input name="title" placeholder="名字（可不填）">
+    <button class="btn" type="submit">添加</button>
+  </form>
+  <nav class="chips" id="chips" aria-label="分组"></nav>
+</header>
+<main id="main"><div class="empty">正在读取…</div></main>
+
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="大图">
+  <div class="stage" id="stage">
+    <div class="frame" id="frame"><img id="big" alt=""><div class="ovl" id="bigOvl"></div></div>
+    <button class="nav prev" id="prev" aria-label="上一张">‹</button>
+    <button class="nav next" id="next" aria-label="下一张">›</button>
+  </div>
+  <aside class="side">
+    <div class="top"><h3 id="lbTitle"></h3><button class="x" id="close" aria-label="关闭">✕</button></div>
+    <button class="pick" id="lbPick" aria-pressed="false">☆ 选这张</button>
+    <div class="notes-list" id="lbNotes"></div>
+    <div class="nnew">
+      <textarea id="lbNote" placeholder="写一条新批注…（回车保存，Shift + 回车换行）" aria-label="新建批注"></textarea>
+      <div class="nnew-bar"><button class="btn-add" id="addNoteBtn" type="button">＋ 新建一条批注</button></div>
+    </div>
+    <div class="rings"><span id="ringCount">在图上拖一下就能画红圈</span><span class="grow"></span><button id="undo">撤销红圈</button><button id="clear">清除红圈</button></div>
+    <div id="lbReply"></div>
+    <div class="tip">大盘转动翻图，按下收起 · 半圆键录音 · 回车保存</div>
+    <div class="save" id="status"></div>
+  </aside>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let gals=[],cur=null,secs=[],flat=[],items={},ver=0,filter='all',idx=-1;
+let saveT=null,writing=false,again=false,dirty=false,editing=false;const touched=new Set();
+
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),1800)}
+function status(t){$('#status').textContent=t}
+async function api(path,body){
+  const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
+  const d=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(d.error||'出错了');e.status=r.status;throw e}return d;
+}
+// 12.20：图被同名覆盖后要自动换新图——地址里带文件修改时间 v，poll 时顺带查有没有图换过。
+const imgURL=(p,thumb,v)=>`/api/gallery/${encodeURIComponent(cur.id)}/img?p=${encodeURIComponent(p)}${thumb?'&thumb=1':''}${v?'&v='+v:''}`;
+const it=p=>items[p]||(items[p]={pick:false,note:'',notes:[],marks:[],reply:''});
+const has=p=>{const x=items[p];return x&&(x.note||x.notes?.length||x.marks?.length||x.reply)};
+const isRef=l=>!/^\d+$/.test(l);
+const rings=m=>(m||[]).map(r=>`<div class="ring" style="left:${r[0]*100}%;top:${r[1]*100}%;width:${(r[2]-r[0])*100}%;height:${(r[3]-r[1])*100}%"></div>`).join('');
+const fmtT=t=>{if(!t) return '';const d=new Date(t);const p=n=>String(n).padStart(2,'0');return `${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
+const syncNoteStr=x=>{x.note=(x.notes||[]).map(n=>n.text).filter(Boolean).join('\n\n')};
+
+function shown(im){if(filter==='picked') return items[im.path]?.pick;if(filter==='noted') return has(im.path);return true}
+function tileHTML(im){
+  const x=items[im.path]||{};const arr=x.notes||[];const latest=arr.length?arr[arr.length-1].text:(x.note||'');
+  return `<article class="tile${x.pick?' picked':''}" tabindex="0" data-i="${im.i}" aria-label="${esc(im.sec)} ${esc(im.label)}">
+<div class="ph">${im.exists?`<img loading="lazy" src="${imgURL(im.path,1,im.v)}" alt="">`:'<span class="miss">图片不见了</span>'}
+<div class="ovl">${rings(x.marks)}</div>
+<span class="lab${isRef(im.label)?' ref':''}">${esc(im.label)}</span>
+<button class="star" aria-pressed="${!!x.pick}" title="选这张" aria-label="选这张">${x.pick?'★':'☆'}</button></div>
+<div class="txt">${latest?`<p>${arr.length>1?`<span class="nbadge">${arr.length}条</span>`:''}${esc(latest)}</p>`:''}${x.reply?'<div class="rp">● AI回复了</div>':''}</div></article>`;
+}
+function render(){
+  if(!cur){$('#main').innerHTML='<div class="empty">还没有图集，点“＋ 添加图集”</div>';return}
+  const html=secs.map((s,si)=>{
+    const list=s.images.filter(shown);if(!list.length&&filter!=='all') return '';
+    const picks=s.images.filter(im=>items[im.path]?.pick).length;
+    return `<section id="g${si}"><h2>${esc(s.title)}<small>${s.images.length} 张${picks?` · 选了 ${picks} 张`:''}</small></h2>${s.note?`<p class="snote">${esc(s.note)}</p>`:''}
+<div class="grid">${list.map(tileHTML).join('')}</div></section>`;
+  }).join('');
+  $('#main').innerHTML=html||'<div class="empty">这个筛选下没有图</div>';
+  $('#chips').innerHTML=secs.map((s,si)=>{const n=s.images.filter(im=>items[im.path]?.pick).length;return `<a href="#g${si}" data-go="g${si}">${esc(s.title)}${n?`<b>★${n}</b>`:''}</a>`}).join('');
+  const all=flat.length,picks=flat.filter(im=>items[im.path]?.pick).length,notes=flat.filter(im=>has(im.path)).length;
+  $('#stat').textContent=`${all} 张${picks?` · 选了 ${picks} 张`:''}${notes?` · ${notes} 张有批注`:''}`;
+}
+
+/* —— 大图 —— */
+function openLB(i){
+  idx=i;const im=flat[i];if(!im) return;const x=it(im.path);
+  $('#lb').classList.add('on');document.body.style.overflow='hidden';
+  $('#big').src=imgURL(im.path,0,im.v);$('#bigOvl').innerHTML=rings(x.marks);
+  $('#lbTitle').innerHTML=`${esc(im.sec)} · ${esc(im.label)}<small>${esc(im.path)}</small>`;
+  $('#lbNote').value='';fillLB();
+  reviewStart.show('g',cur.id,i);
+}
+function fillLB(){
+  const im=flat[idx];if(!im) return;const x=it(im.path);
+  $('#lbPick').setAttribute('aria-pressed',!!x.pick);$('#lbPick').textContent=x.pick?'★ 已选这张':'☆ 选这张';
+  $('#ringCount').textContent=x.marks.length?`画了 ${x.marks.length} 个红圈`:'在图上拖一下就能画红圈';
+  $('#lbReply').innerHTML=x.reply?`<div class="reply"><b>AI回复</b>${esc(x.reply)}</div>`:'';
+  $('#bigOvl').innerHTML=rings(x.marks);
+  const arr=x.notes||[];
+  $('#lbNotes').innerHTML=arr.map((n,ni)=>`<div class="ncard" data-nid="${esc(n.id)}"><div class="nhead"><span>#${ni+1} · ${esc(fmtT(n.t))}</span><button class="ndel" type="button" data-del="${esc(n.id)}">删除</button></div><textarea data-edit="${esc(n.id)}">${esc(n.text)}</textarea>${n.reply?`<div class="reply"><b>回复</b>${esc(n.reply)}</div>`:''}</div>`).join('');
+}
+function addNewNote(){
+  const im=flat[idx];if(!im) return;const txt=$('#lbNote').value.trim();if(!txt){$('#lbNote').focus();return}
+  const x=it(im.path);if(!Array.isArray(x.notes)) x.notes=[];
+  x.notes.push({id:'n-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6),text:txt,t:Date.now(),reply:'',done:false});
+  syncNoteStr(x);$('#lbNote').value='';touch(im.path);save(true);fillLB();toast('已新建一条批注');
+}
+function closeLB(){
+  if($('#lbNote').value.trim()) addNewNote();
+  $('#lb').classList.remove('on');document.body.style.overflow='';editing=false;if(dirty) save(true);
+  reviewStart.show('g',cur.id);render();
+  const t=document.querySelector(`.tile[data-i="${idx}"]`);if(t) t.focus({preventScroll:false});
+}
+function step(d){if(!flat.length) return;if($('#lbNote').value.trim()) addNewNote();openLB((idx+d+flat.length)%flat.length)}
+function touch(p){touched.add(p);it(p).t=Date.now();save()}
+
+/* 画红圈：在图上按住拖 */
+let drag=null;
+$('#frame').addEventListener('pointerdown',e=>{
+  if(e.button!==0) return;const r=$('#frame').getBoundingClientRect();
+  drag={r,x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height,el:document.createElement('div')};
+  drag.el.className='ring';$('#bigOvl').appendChild(drag.el);$('#frame').setPointerCapture(e.pointerId);e.preventDefault();
+});
+$('#frame').addEventListener('pointermove',e=>{
+  if(!drag) return;const {r}=drag,cl=v=>Math.min(1,Math.max(0,v));
+  const x=cl((e.clientX-r.left)/r.width),y=cl((e.clientY-r.top)/r.height);
+  drag.box=[Math.min(drag.x,x),Math.min(drag.y,y),Math.max(drag.x,x),Math.max(drag.y,y)];
+  Object.assign(drag.el.style,{left:drag.box[0]*100+'%',top:drag.box[1]*100+'%',width:(drag.box[2]-drag.box[0])*100+'%',height:(drag.box[3]-drag.box[1])*100+'%'});
+});
+function endDrag(){
+  if(!drag) return;const b=drag.box;drag=null;const im=flat[idx];
+  if(b&&b[2]-b[0]>0.01&&b[3]-b[1]>0.01){it(im.path).marks.push(b.map(v=>+v.toFixed(4)));touch(im.path);if(!$('#lbNote').value) $('#lbNote').focus()}
+  fillLB();
+}
+$('#frame').addEventListener('pointerup',endDrag);$('#frame').addEventListener('pointercancel',endDrag);
+$('#undo').addEventListener('click',()=>{const im=flat[idx];if(it(im.path).marks.pop()){touch(im.path)}fillLB()});
+$('#clear').addEventListener('click',()=>{const im=flat[idx];if(it(im.path).marks.length){it(im.path).marks=[];touch(im.path);toast('红圈清掉了')}fillLB()});
+$('#lbPick').addEventListener('click',()=>{const im=flat[idx];const x=it(im.path);x.pick=!x.pick;touch(im.path);save(true);fillLB();toast(x.pick?'选了这张 ★':'取消选择')});
+$('#addNoteBtn').addEventListener('click',addNewNote);
+$('#lbNote').addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();addNewNote()}});
+$('#lbNote').addEventListener('focus',()=>editing=true);
+$('#lbNote').addEventListener('blur',()=>{editing=false;if(dirty) save(true)});
+$('#lbNotes').addEventListener('input',e=>{
+  const id=e.target.dataset?.edit;if(!id) return;const im=flat[idx];const x=it(im.path);
+  const n=(x.notes||[]).find(z=>z.id===id);if(!n) return;n.text=e.target.value;syncNoteStr(x);editing=true;touch(im.path);
+});
+$('#lbNotes').addEventListener('focusin',()=>editing=true);
+$('#lbNotes').addEventListener('focusout',()=>{editing=false;if(dirty) save(true)});
+$('#lbNotes').addEventListener('click',e=>{
+  const id=e.target.dataset?.del;if(!id) return;const im=flat[idx];const x=it(im.path);
+  x.notes=(x.notes||[]).filter(z=>z.id!==id);syncNoteStr(x);touch(im.path);save(true);fillLB();toast('已删除该条批注');
+});
+$('#prev').addEventListener('click',()=>step(-1));$('#next').addEventListener('click',()=>step(1));
+$('#close').addEventListener('click',closeLB);
+$('#stage').addEventListener('click',e=>{if(e.target.id==='stage') closeLB()});
+document.addEventListener('keydown',e=>{
+  if(!$('#lb').classList.contains('on')){
+    const t=e.target.closest?.('.tile');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openLB(+t.dataset.i)}return;
+  }
+  if(e.key==='Escape'){e.preventDefault();if(document.activeElement===$('#lbNote')) $('#lbNote').blur();else closeLB();return}
+  if(document.activeElement?.tagName==='TEXTAREA') return;
+  if(e.key==='ArrowLeft'){e.preventDefault();step(-1)}else if(e.key==='ArrowRight'){e.preventDefault();step(1)}
+});
+
+reviewPad({
+  stage:$('#stage'),input:$('#lbNote'),save:$('#addNoteBtn'),notify:toast,
+  ready:()=>$('#lb').classList.contains('on') && flat[idx] && !drag,
+  target:()=>[$('#lb').classList.contains('on'),cur?.id,idx,flat[idx]?.path].join('|'),
+  allowMove:()=>!drag,
+  move:d=>{
+    const list=flat.filter(shown);
+    if(!list.length)return;
+    const i=list.indexOf(flat[idx]);
+    openLB(list[i<0?(d>0?0:list.length-1):(i+d+list.length)%list.length].i);
+  }
+});
+
+/* 网格里的点击 */
+$('#main').addEventListener('click',e=>{
+  const t=e.target.closest('.tile');if(!t) return;const im=flat[+t.dataset.i];
+  if(e.target.closest('.star')){const x=it(im.path);x.pick=!x.pick;touch(im.path);save(true);render();toast(x.pick?`选了 ${im.sec} · ${im.label} ★`:'取消选择');return}
+  openLB(+t.dataset.i);
+});
+document.addEventListener('click',e=>{const go=e.target.closest('[data-go]');if(go){e.preventDefault();document.getElementById(go.dataset.go)?.scrollIntoView({behavior:'smooth'})}});
+
+/* —— 保存：整份写回本机文件；AI 助手的回复写在文件里，合并时以文件为准 —— */
+function norm(obj){const o={};for(const [k,v] of Object.entries(obj||{})){const note=String(v.note??'');let notes=Array.isArray(v.notes)?v.notes.map(n=>({id:String(n.id||''),text:String(n.text??''),t:Number(n.t)||0,reply:String(n.reply??''),done:!!n.done})).filter(n=>n.text):[];if(!notes.length&&note.trim()) notes=[{id:'legacy-1',text:note.trim(),t:Number(v.t)||0,reply:String(v.reply??''),done:false}];o[k]={pick:!!v.pick,note,notes,marks:Array.isArray(v.marks)?v.marks:[],reply:String(v.reply??''),t:Number(v.t)||0}}return o}
+function payload(){const o={};for(const [k,v] of Object.entries(items)) if(v.pick||v.note||v.notes?.length||v.marks.length||touched.has(k)) o[k]={pick:v.pick,note:v.note,notes:v.notes||[],marks:v.marks,t:v.t||0};return {version:ver,items:o}}
+function save(now){dirty=true;clearTimeout(saveT);saveT=setTimeout(flush,now?0:600)}
+async function flush(){
+  if(!cur) return;if(writing){again=true;return}
+  writing=true;dirty=false;const url=`/api/gallery/${encodeURIComponent(cur.id)}/notes`;
+  try{
+    let d;
+    try{d=await api(url,payload())}
+    catch(e){
+      if(e.status!==409) throw e;
+      const srv=await api(url);const s=norm(srv.items);
+      for(const k of Object.keys(s)) if(touched.has(k)&&items[k]) items[k].reply=s[k].reply;else items[k]=s[k];
+      ver=srv.version;d=await api(url,payload());
+    }
+    ver=d.version;const s=norm(d.items);for(const k of Object.keys(s)) if(items[k]) items[k].reply=s[k].reply;
+    touched.clear();status('已保存到本机 · AI 助手可直接读取');
+  }catch(e){status('保存失败：'+e.message+'（几秒后自动重试）');toast('批注没存上：'+e.message);dirty=true;setTimeout(()=>save(true),4000)}
+  writing=false;if(again){again=false;flush()}
+}
+async function poll(){
+  if(!cur||dirty||writing||editing||drag) return;
+  try{
+    const d=await api(`/api/gallery/${encodeURIComponent(cur.id)}/notes`);
+    if(d.version>ver&&!dirty&&!writing&&!editing){ver=d.version;items=norm(d.items);if($('#lb').classList.contains('on')) fillLB();else render()}
+    const g=await api(`/api/gallery/${encodeURIComponent(cur.id)}`);const nv={};g.sections.forEach(s=>s.images.forEach(im=>{nv[im.path]=im}));
+    let changed=false;flat.forEach(im=>{const n=nv[im.path];if(n&&(n.v!==im.v||n.exists!==im.exists)){im.v=n.v;im.exists=n.exists;changed=true}});
+    if(changed&&!dirty&&!writing&&!editing){if($('#lb').classList.contains('on')) fillLB();else render();toast('有图更新了，已换成新图')}
+  }catch(e){}
+}
+setInterval(poll,8000);
+
+async function open(id,at){
+  cur=gals.find(g=>g.id===id)||gals[0];if(!cur){render();return}
+  $('#pick').value=cur.id;$('#export').href=`/api/gallery/${encodeURIComponent(cur.id)}/export`;
+  reviewStart.show('g',cur.id);
+  try{
+    const g=await api(`/api/gallery/${encodeURIComponent(cur.id)}`);secs=g.sections;
+    flat=[];secs.forEach(s=>s.images.forEach(im=>{im.sec=s.title;im.i=flat.length;flat.push(im)}));
+    const d=await api(`/api/gallery/${encodeURIComponent(cur.id)}/notes`);ver=d.version;items=norm(d.items);touched.clear();
+    status('批注自动保存到本机');
+  }catch(e){secs=[];flat=[];toast('打不开图集：'+e.message)}
+  render();
+  if(at!=null&&flat[at]) openLB(+at);
+  if(cur.id===id&&flat.length){
+    const entry={...cur,imageCount:flat.length};
+    const loaded=()=>{if(cur===undefined||cur?.id!==id)return;window.cockpitPendingReview=entry;window.cockpitReviewReady?.(entry)};
+    const pictures=[...document.querySelectorAll('#main .tile img')];
+    if(pictures.some(img=>img.complete&&img.naturalWidth))loaded();
+    else {const first=e=>{if(e.target.matches?.('.tile img')){document.getElementById('main').removeEventListener('load',first,true);loaded()}};
+      document.getElementById('main').addEventListener('load',first,true)}
+  }
+}
+async function loadList(){
+  try{gals=(await api('/api/galleries')).galleries}catch(e){gals=[]}
+  const latest=reviewStart.choose(gals,'g',g=>g.imageCount>0);
+  $('#pick').innerHTML=gals.map(g=>`<option value="${esc(g.id)}">${esc(g.title)}（${g.imageCount} 张${g.pickCount?` · ★${g.pickCount}`:''}）</option>`).join('');
+  return latest;
+}
+$('#pick').addEventListener('change',e=>open(e.target.value));
+document.querySelectorAll('[data-f]').forEach(b=>b.addEventListener('click',()=>{filter=b.dataset.f;document.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x===b));render()}));
+document.querySelectorAll('[data-z]').forEach(b=>b.addEventListener('click',()=>{document.documentElement.style.setProperty('--tile',b.dataset.z+'px');document.querySelectorAll('[data-z]').forEach(x=>x.setAttribute('aria-pressed',x===b))}));
+$('#copy').addEventListener('click',async()=>{
+  const lines=[`${cur?.title||''} 看图批注`];
+  for(const s of secs){
+    const rows=s.images.filter(im=>items[im.path]?.pick||has(im.path)).map(im=>{const x=items[im.path];return `  ${im.label}${x.pick?' ★选这张':''}：${x.note||'（没写字）'}${x.marks.length?`（${x.marks.length} 个红圈）`:''}`});
+    if(rows.length) lines.push('',s.title,...rows);
+  }
+  try{await navigator.clipboard.writeText(lines.join('\n'));toast('批注已复制')}catch(e){toast('复制失败')}
+});
+$('#addBtn').addEventListener('click',()=>{$('#add').classList.toggle('on');$('#add [name=folder]').focus()});
+$('#add').addEventListener('submit',async e=>{
+  e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
+  try{const g=await api('/api/galleries',f);await loadList();open(g.id);e.target.reset();$('#add').classList.remove('on');toast('图集已添加')}
+  catch(err){toast(err.message)}
+});
+reviewStart.onReturn(()=>!dirty&&!writing&&!editing&&!drag);
+(async()=>{
+  const latest=await loadList();
+  if(!gals.length){render();return}
+  open(latest.id,reviewStart.imageIndex(latest.id));
+})();
+}
+</script>
+</body>
+</html>

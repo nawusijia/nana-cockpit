@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 
-export const roster=['洄光','克肆','罗夏','绯蛇','青崖','可米','萤川','芸豆'];
+export const roster=['Agent-1','Agent-2','Agent-3','Agent-4','Agent-5','Agent-6','Agent-7','Agent-8'];
 const file=fileURLToPath(new URL('../crew-goals.json',import.meta.url));
 function fail(status,message){throw Object.assign(new Error(message),{status})}
 function note({text,current,target,unit=''}){

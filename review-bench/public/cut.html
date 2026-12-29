@@ -1,0 +1,40 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>剪辑台 · 个人 AI 驾驶舱</title><link rel="stylesheet" href="/cut.css"></head>
+<body>
+<header><strong>◩　个人 AI 驾驶舱　<span>剪辑台</span></strong><select id="projects" aria-label="已确认的影片"></select><a href="/" target="_blank" rel="noopener" id="review">看片台 ↗</a><button id="make" disabled>生成剪映草稿</button></header>
+<main id="empty"><h1>等待整片确认</h1><p id="help">在看片台点一次「整片 OK」，全部段落会按原顺序进入时间线。</p><a href="/" target="_blank" rel="noopener" id="back">打开看片台 ↗</a></main>
+<main id="desk" hidden>
+<section class="workspace">
+<aside><h2>剪辑顺序 <small id="count"></small></h2><div id="reel"></div></aside>
+<section id="monitor"><div id="preview"><video id="film" preload="auto" playsinline></video><div id="overlay"></div></div>
+<div class="control"><button id="prev" aria-label="上一段">│◀</button><button id="backFrame" aria-label="上一帧" title="上一帧 ←">◀</button><button id="play">▶ 播放</button><button id="forwardFrame" aria-label="下一帧" title="下一帧 →">▶</button><button id="next" aria-label="下一段">▶│</button><output id="clock"></output></div></section>
+<aside class="inspector"><h2>花字 <small>剪映可编辑</small></h2>
+<p id="name"></p><div id="titles"></div>
+<form id="editor"><textarea id="words" required maxlength="100" placeholder="在当前画面添加花字" aria-label="花字内容"></textarea>
+<div class="pair"><label>样式<select id="style"><option>重点</option><option>吐槽</option><option>对白</option></select></label><label>位置<select id="position"><option>下</option><option>中</option><option>上</option></select></label></div>
+<div class="pair"><label>段内开始 / 秒<input id="at" type="number" required min="0" step=".000001" value="0"></label><label>时长 / 秒<input id="length" type="number" min=".000001" step=".000001" value="1.5" required></label></div>
+<div class="pair"><button type="button" id="here">用播放头</button><button id="add">添加花字</button></div>
+<button id="cancel" type="button" hidden>取消编辑</button></form>
+<p class="hint">点击预览画面或花字轨上的文字，按 Delete 删除，Ctrl+Z 撤销。点击主视频轨切回片段。</p>
+<p class="hint">重点和吐槽使用弹入动画。预览示意文字与位置，字体和动效以剪映为准。已添加的花字跟随片段移动。</p>
+<p class="hint">拖片段两端修剪，按住 Alt 拖动换序。上下拖动分界线调高度，双击复位。粗剪和花字保存在本浏览器。</p></aside>
+</section>
+<div id="divider" class="resize" role="separator" tabindex="0" aria-label="调整时间线区域高度" aria-orientation="horizontal" title="上下拖动调整时间线区域 · 双击复位"></div>
+<section id="timeline">
+<div id="bar" class="control">
+<strong>粗剪</strong>
+<div class="group"><button id="undo" title="撤销 Ctrl+Z" aria-label="撤销">↶</button><button id="redo" title="重做 Ctrl+Shift+Z" aria-label="重做">↷</button></div>
+<div class="group"><button id="split" title="在播放头分割 Ctrl+B">✂ 分割</button><button id="left" title="删除本段播放头左边的部分 Q">删左</button><button id="right" title="删除本段播放头右边的部分 W">删右</button></div>
+<div class="group"><button id="duplicate" title="复制当前片段 Ctrl+D">复制</button><button id="remove" title="删除当前段，后续片段自动合拢 Delete">删除</button></div>
+<div class="group"><button id="earlier" title="前移一段 Alt+←">前移</button><button id="later" title="后移一段 Alt+→">后移</button><button id="sort" aria-pressed="false" title="开启后可在主轨上拖动片段换序">拖动排序</button></div>
+<button id="snap" aria-pressed="true" title="切换吸附，按住 Shift 临时关闭">吸附</button>
+<button id="restore" title="恢复初次导入的整条时间线，可撤销">还原整片</button>
+<div class="group scale"><button id="fit">适应</button><button id="minus" aria-label="缩小时间线">−</button><input id="zoom" type="range" aria-label="时间线缩放" min="0" max="115" value="0"><button id="plus" aria-label="放大时间线">＋</button></div>
+</div>
+<div id="lanes">
+<div id="labels"><div>时间码</div><div>花字</div><div id="textGrip" class="resize" role="separator" aria-label="调整花字轨高度" tabindex="0" title="上下拖动改变花字轨高度"></div><div>主视频</div><div id="videoGrip" class="resize" role="separator" aria-label="调整视频轨高度" tabindex="0" title="上下拖动改变视频轨高度"></div></div>
+<div id="scroll"><div id="track" role="slider" tabindex="0" aria-label="拖动播放头" aria-valuemin="0"><div id="ticks"></div><div id="letter"></div><div id="textEdge" class="resize" data-grip="textGrip"></div><div id="blocks"></div><div id="videoEdge" class="resize" data-grip="videoGrip"></div><div id="head"></div><div id="guide" hidden></div></div></div>
+</div>
+<div id="details"><small id="info"></small><small id="source"></small><small id="saved"></small></div></section>
+</main><div id="msg" role="status" hidden></div>
+<script src="/cut-model.js"></script><script src="/cut.js"></script><script src="/cut-tools.js"></script></body></html>

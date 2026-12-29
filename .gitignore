@@ -1,14 +1,11 @@
-.transfer/
-.env*
-*.log
-*.tmp
-*.bak
-node_modules/
-__pycache__/
+# Runtime data, caches, and secrets (never commit personal data)
+review-bench/data/
+**/__pycache__/
 *.pyc
+*.pyo
+.env
+.env.*
 crew-goals.json
-data/
-backup/
-.runtime/
+node_modules/
 .DS_Store
 Thumbs.db

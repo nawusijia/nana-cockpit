@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>看网页</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/review-nav.css">
+<script defer src="/review-nav.js"></script>
+<style>
+:root{color-scheme:light dark;--desk:light-dark(#e6e3dc,#121316);--paper:light-dark(#fffefb,#1d1f24);--ink:light-dark(#1d1c1a,#e9e7e2);--mute:light-dark(#69655e,#b4b2ac);--line:light-dark(#dcd7cc,#393c43);--yellow:light-dark(#ffe94a,#98772b)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;background:var(--desk);color:var(--ink);font:16px/1.6 "Microsoft YaHei","PingFang SC",sans-serif}
+header,.row{display:flex;align-items:center;gap:12px;justify-content:space-between}
+header{padding:12px 20px;border-bottom:1px solid var(--line)}
+h1,h2,p{margin:0}
+h1{font-size:20px;white-space:nowrap}
+h1:before{content:"";display:inline-block;background:var(--yellow);width:22px;height:10px;transform:skew(-12deg);margin-right:10px}
+h2{font-size:18px}
+button,#open,select,textarea{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:7px 12px}
+button,#open{white-space:nowrap;cursor:pointer;text-decoration:none}
+button:hover,#open:hover,select:hover{border-color:var(--mute)}
+header > :not(select){flex-shrink:0}
+@media(max-width:1160px){header{display:grid;grid-template-columns:auto 1fr auto}header select{width:100%}}
+select{width:min(50vw,600px)}
+main{display:grid;grid-template-columns:1fr clamp(310px,25vw,430px);gap:16px;padding:16px;min-height:0;flex:1}
+iframe{width:100%;height:100%;background:white;border:1px solid var(--line);border-radius:10px}
+aside{overflow:auto;overflow-wrap:anywhere;padding-right:4px}
+small,.hint,.reply{color:var(--mute);font-size:14px}
+.hint{margin:10px 0 4px}
+.tools{position:sticky;top:0;z-index:1;background:var(--desk);padding:10px 0;display:flex;gap:8px}
+.tools button{flex:1}
+.primary{background:#ffe459;color:#24211b;border-color:#c4a622;font-weight:700}
+button:disabled{opacity:.55;cursor:wait}
+.attach{font-size:14px;padding:4px 9px}
+.shots a{display:block;color:inherit;text-decoration:none;margin:4px 0 12px;font-size:14px}
+.shots img{width:100%;display:block;cursor:zoom-in;border-radius:6px;margin-bottom:3px}
+dialog{width:fit-content;max-width:96vw;max-height:96dvh;border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);padding:14px}
+dialog::backdrop{background:#080908bd}
+dialog .row{flex-wrap:wrap;gap:8px}
+#drawing{display:block;max-width:90vw;max-height:68dvh;width:auto;height:auto;margin:12px auto;border-radius:5px;touch-action:none;cursor:crosshair}
+#result{max-width:70vw;overflow-wrap:anywhere}
+#confirm{margin-left:auto}
+@media(max-width:780px){header .review-nav{grid-column:1/-1;grid-row:1;width:100%}header h1{grid-row:2}header #open{grid-row:2}main{overflow:auto}#drawing{max-width:85vw}}
+#focus{font-size:18px;white-space:pre-wrap}
+article{padding:14px;background:var(--paper);border-radius:10px;margin-top:12px;border-top:4px solid var(--yellow)}
+textarea{display:block;width:100%;resize:vertical;min-height:110px;border:0;padding:4px;margin-bottom:8px}
+.reply{border-top:1px dashed var(--line);margin-top:10px;padding-top:10px;white-space:pre-wrap}
+.reply b{display:block;color:var(--ink)}
+#error{padding:10px 20px}
+@media(max-width:780px){header{grid-template-columns:1fr auto;padding:10px}select{order:3;grid-column:1/-1}main{display:block;padding:10px}iframe{height:54dvh}aside{padding:10px 0 24px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>看网页</h1>
+  <nav class="review-nav" data-current="web" aria-label="评审平台"></nav>
+  <select id="list" aria-label="选择作品和版本" disabled></select>
+  <a id="open" target="_blank" rel="noopener noreferrer" hidden>新窗口打开 ↗</a>
+</header>
+<p id="error" role="alert" hidden></p>
+<main hidden>
+  <iframe title="网页预览" allowfullscreen referrerpolicy="no-referrer"></iframe>
+  <aside>
+    <small id="by"></small>
+    <p id="focus"></p>
+    <p class="hint" id="tip">截下当前画面，拖动鼠标圈出问题。也可以在批注框里粘贴图片。</p>
+    <div class="tools"><button class="primary" id="take" disabled>截图批注</button><button id="add" disabled>＋ 写文字</button></div>
+    <h2>我的批注</h2>
+    <div id="cards"></div>
+  </aside>
+</main>
+<template id="card">
+  <article>
+    <div class="shots"></div>
+    <textarea aria-label="我的批注" rows="4" maxlength="20000" placeholder="想改哪里？写在这里就好。"></textarea>
+    <div class="row"><small role="status">写完自动保存</small><button class="retry" hidden>重试</button><button class="attach">补截图</button></div>
+    <div class="reply"><b>AI 回复</b><span></span></div>
+  </article>
+</template>
+<dialog id="editor" aria-labelledby="caption">
+  <div class="row"><h2 id="caption">拖动圈出位置</h2><button id="undo">撤销上一个圈</button></div>
+  <canvas id="drawing"></canvas>
+  <div class="row"><small id="result" role="status"></small><button id="cancel">取消</button><button id="confirm" class="primary">附到批注</button></div>
+</dialog>
+<input type="file" accept="image/png,image/jpeg,image/webp" id="upload" hidden>
+<script src="/review-start.js"></script>
+<script src="/web-capture.js"></script>
+<script src="/web.js?v=shots1"></script>
+</body>
+</html>

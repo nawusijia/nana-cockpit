@@ -1,0 +1,10 @@
+.project-bar,.seg-title-row{flex-wrap:wrap}
+.project-bar #projects{min-width:120px;flex:1}
+.cut-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto}
+.cut-bar button,.cut-bar a{font-size:12px;white-space:nowrap;padding:6px 9px;border:1px solid #68cdb24d;border-radius:6px;background:#63edc410;color:var(--mint);text-decoration:none}
+.cut-bar a,.cut-bar button.send{background:var(--mint);color:#101c22;font-weight:600}
+.cut-bar a[hidden]{display:none}
+.cut-bar button.send:not(:disabled):hover{background:#aff9e3}
+.cut-bar button:disabled{opacity:.58}
+.cut-bar button:not(:disabled):hover{background:#63edc435}
+.seg-title-row .cut-bar{margin-bottom:8px}

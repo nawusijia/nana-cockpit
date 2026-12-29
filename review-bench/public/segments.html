@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>段落批注</title>
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/segments.css">
+<link rel="stylesheet" href="/review-nav.css">
+<script defer src="/review-nav.js"></script>
+</head>
+<body>
+<header class="review-head">
+  <div class="brand"><span class="brand-mark">▸</span><h1>段落批注</h1><span class="quiet">一段一段看，旁边是当时用的提示词</span></div>
+  <nav class="review-nav" data-current="video" aria-label="评审平台"></nav>
+  <div class="review-actions"><select id="projects" aria-label="选择哪一条"></select><a id="to-timeline" href="/">切到时间线模式</a></div>
+</header>
+<div class="seg-layout">
+ <nav class="seg-list"><div class="seg-filter"><button data-f="all" class="on">全部</button><button data-f="good">⭐ 好</button><button data-f="todo">没看</button></div><div id="list"></div><footer id="progress" class="quiet"></footer></nav>
+ <section class="seg-main">
+  <div class="seg-title-row"><h2 id="seg-title">读取中…</h2><span id="seg-count" class="quiet"></span></div>
+  <div class="seg-video"><video id="video" controls preload="metadata" playsinline></video></div>
+  <div class="seg-nav"><button id="prev">‹ 上一段</button><div class="marks"><button data-mark="good" class="mark good">⭐ 好镜头</button><button data-mark="ok" class="mark">一般</button><button data-mark="bad" class="mark bad">不好</button></div><button id="next">下一段 ›</button></div>
+  <div class="seg-editor"><label for="note">批注 <span id="note-where" class="quiet"></span></label><textarea id="note" rows="3" placeholder="写字时视频自动暂停，记下此刻是第几个镜头。比如：这个吻的写法好，逆光剪影能过审"></textarea><div class="editor-bottom"><span class="quiet">Ctrl + Enter 保存 · ← → 上一段 / 下一段（不在输入框里时）</span><button id="add" class="primary">保存批注</button></div></div>
+  <div id="notes" class="seg-notes"></div>
+ </section>
+ <section class="seg-prompt"><h2>当时用的提示词</h2><pre id="prompt"></pre></section>
+</div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<a id="export" class="export-link" href="#">导出已标的段落（Markdown）</a>
+<link rel="stylesheet" href="/cut-review.css">
+<script src="/cut-review.js"></script>
+<script src="/segments.js"></script>
+</body></html>

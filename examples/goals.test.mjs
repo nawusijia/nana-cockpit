@@ -6,11 +6,11 @@ import path from 'node:path';
 import {Readable} from 'node:stream';
 import {change,readBoard,roster,goalRoute} from './goals.mjs';
 function setup(t){
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'harbor-goals-'));
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'cockpit-goals-'));
  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
  return path.join(dir,'board.json');
 }
-const first={action:'save',name:'洄光',version:0,text:'测试',current:4,target:100,unit:'人'};
+const first={action:'save',name:'Agent-1',version:0,text:'测试',current:4,target:100,unit:'人'};
 test('8 independent seats, updates survive reload, stale writes refused',t=>{
  const f=setup(t);
  assert.equal(Object.keys(readBoard(f)).length,8);
@@ -20,12 +20,12 @@ test('8 independent seats, updates survive reload, stale writes refused',t=>{
  assert.throws(()=>change(first,f),/已更新/);
  change({...first,current:101,version:1},f);
  const saved=readBoard(f);
- assert.equal(saved.洄光.active.current,101);
- assert.equal(saved.芸豆.active.text,'芸豆');
+ assert.equal(saved['Agent-1'].active.current,101);
+ assert.equal(saved['Agent-8'].active.text,'Agent-8');
 });
 test('finish, undo, finish, repost and retain dated history',t=>{
  const f=setup(t);
- const post=(action,version,text)=>change({action,name:'罗夏',version,text},f).罗夏;
+ const post=(action,version,text)=>change({action,name:'Agent-3',version,text},f)['Agent-3'];
  post('save',0,'一');assert.equal(post('finish',1).active,null);
  assert.equal(post('undo',2).active.text,'一');
  post('finish',3);post('save',4,'二');
@@ -33,7 +33,7 @@ test('finish, undo, finish, repost and retain dated history',t=>{
  const {history}=post('finish',5);
  assert.deepEqual(history.map(n=>n.text),['二','一']);
  assert.ok(Date.parse(history[0].finishedAt));
- assert.equal(readBoard(f).罗夏.history.length,2);
+ assert.equal(readBoard(f)['Agent-3'].history.length,2);
 });
 test('invalid input or corrupt data never replaces a note',t=>{
  const f=setup(t);

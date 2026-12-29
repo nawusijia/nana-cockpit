@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>剧本审批台</title>
+<style>
+/* 剧本审批台：和时间线批注工具同一个服务（127.0.0.1:8876/script.html）。
+   一份打印出来的剧本，用四支荧光记号笔划段落，批注写在右边空白处；窄屏时批注落在那一段下面。 */
+:root{color-scheme:light dark;--desk:light-dark(#e6e3dc,#121316);--paper:light-dark(#fffefb,#1d1f24);--ink:light-dark(#1d1c1a,#e9e7e2);--mute:light-dark(#77736b,#9a978f);--line:light-dark(#dcd7cc,#33363d);--card:light-dark(#ffffff,#262931);
+--y:light-dark(#ffe94a,rgba(255,226,60,.42));--p:light-dark(#ff9fd0,rgba(255,110,190,.42));--g:light-dark(#a8f28e,rgba(120,240,110,.36));--b:light-dark(#a3d9ff,rgba(90,180,255,.42));
+--serif:Georgia,"Noto Serif SC","Source Han Serif SC","思源宋体","SimSun","Songti SC",serif;--sans:"Microsoft YaHei","PingFang SC","Noto Sans SC",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--desk);color:var(--ink);font:16px/1.6 var(--sans);overflow-x:clip}
+button,select,textarea,input{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.bar{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--desk) 90%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.bar .in{max-width:1240px;margin:0 auto;padding:10px max(3vw,14px);display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.brand{font:700 20px/1.1 var(--serif);display:flex;align-items:center;gap:8px}
+.brand i{display:inline-block;width:22px;height:10px;border-radius:2px;background:var(--y);transform:skewX(-12deg)}
+select,.btn{height:44px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:0 12px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;color:var(--ink)}
+.btn[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.stat{color:var(--mute);font-size:14px;white-space:nowrap}
+#pick{flex:1 1 260px;max-width:100%;text-overflow:ellipsis}
+.chips{max-width:1240px;margin:0 auto;padding:0 max(3vw,14px) 10px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.chips a{flex:none;font-size:14px;color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:99px;padding:4px 12px;background:var(--card)}
+.add{max-width:1240px;margin:0 auto;padding:0 max(3vw,14px) 12px;display:none;gap:8px;flex-wrap:wrap}
+.add.on{display:flex}.add input{height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card);font-size:16px}
+.add input[name=mdPath]{flex:1 1 420px}
+.wrap{max-width:1240px;margin:0 auto;padding:24px max(3vw,14px) 80px;display:grid;grid-template-columns:minmax(0,780px) minmax(0,340px);gap:28px;justify-content:center;position:relative}
+.paper{background:var(--paper);border-radius:4px;box-shadow:0 1px 0 var(--line),0 18px 40px -24px rgba(0,0,0,.35);padding:clamp(22px,5vw,64px) clamp(18px,5vw,68px)}
+.hint{font-size:14px;color:var(--mute);border-bottom:1px dashed var(--line);padding-bottom:14px;margin-bottom:18px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.hint b{font-weight:700;color:var(--ink)}
+.sw{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.sw i{width:16px;height:9px;border-radius:2px;display:inline-block}
+h1{font:700 clamp(26px,3.4vw,36px)/1.2 var(--serif);margin:0 0 6px;text-wrap:balance}
+.ver{color:var(--mute);font-size:14px;margin-bottom:22px}
+#doc{font-family:var(--serif);font-size:17px;line-height:1.85}
+.b{margin:0 0 10px;scroll-margin-top:var(--review-offset,130px)}
+.k-meta{font:14px/1.7 var(--sans);color:var(--mute);margin-bottom:6px}
+.k-scene{font-weight:700;font-size:21px;line-height:1.4;margin:38px 0 16px;padding-top:18px;border-top:2px solid var(--ink)}
+.k-shot{font:12px/1 var(--sans);color:var(--mute);margin:18px 0 6px;display:inline-block;border:1px solid var(--line);border-radius:99px;padding:5px 10px}
+.k-who{font:700 15px/1.4 var(--sans);margin:16px 0 2px;padding-left:4em}
+.k-line{padding-left:4em;padding-right:2em}
+.k-li{padding-left:1.2em;text-indent:-1.2em;font-size:15px}.k-li::before{content:"· ";color:var(--mute)}
+hr{border:0;border-top:1px dashed var(--line);margin:40px 0 20px}
+.c-y{--hl:var(--y)}.c-p{--hl:var(--p)}.c-g{--hl:var(--g)}.c-b{--hl:var(--b)}
+mark.hl{color:inherit;cursor:pointer;border-radius:2px;padding:1px 0;box-decoration-break:clone;-webkit-box-decoration-break:clone;background:linear-gradient(transparent 14%,var(--hl) 14%,var(--hl) 92%,transparent 92%)}
+mark.hl.done{background:linear-gradient(transparent 80%,var(--hl) 80%)}
+mark.hl.glow{outline:2px solid var(--ink);outline-offset:1px}
+#margin{position:relative}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px 10px;box-shadow:0 10px 24px -18px rgba(0,0,0,.4);transition:top .18s ease}
+#margin .card{position:absolute;left:0;right:0}
+.card.active{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink)}
+.card header{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mute)}
+.tag{font-weight:700;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--hl);color:var(--ink)}
+.card blockquote{margin:6px 0;font:14px/1.55 var(--serif);color:var(--mute);border-left:2px solid var(--hl);padding-left:8px}
+.card{cursor:text}.card footer button{cursor:pointer}
+.card textarea{width:100%;border:0;background:transparent;resize:none;font-size:16px;line-height:1.55;padding:4px 0;outline:none;overflow:hidden}
+.card textarea:focus-visible{box-shadow:0 1px 0 var(--ink)}
+.reply{font-size:14px;line-height:1.6;background:color-mix(in srgb,var(--hl) 22%,transparent);border-radius:8px;padding:8px 10px;margin:4px 0 6px;white-space:pre-wrap}
+.reply b{display:block;font-size:12px;color:var(--mute)}
+.card footer{display:flex;justify-content:flex-end;gap:4px}
+.card footer button{background:none;border:0;cursor:pointer;font-size:13px;color:var(--mute);min-height:36px;padding:0 10px;border-radius:8px}
+.card footer button:hover,.card footer button:focus-visible{background:var(--desk);color:var(--ink)}
+.card footer .armed{color:#c62828;font-weight:700}
+.card.isdone{opacity:.62}
+.inl{display:grid;gap:10px;margin:8px 0 16px;font-family:var(--sans);line-height:1.6}
+@media(max-width:999px){.wrap{grid-template-columns:minmax(0,780px)}#margin{display:none}}
+@media(max-width:600px){.k-who,.k-line{padding-left:1.5em;padding-right:0}#doc{font-size:16px}}
+.tool{position:fixed;z-index:50;display:none;gap:4px;padding:6px;background:var(--ink);border-radius:12px;box-shadow:0 12px 30px -10px rgba(0,0,0,.5)}
+.tool.on{display:flex}
+.tool button{width:48px;height:44px;border:0;border-radius:8px;cursor:pointer;background:var(--hl);font:700 14px var(--sans);color:#1d1c1a}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1}
+/* 改动留痕：和上一版比，新写的字画红色波浪线，改过的段落左边一道红条，删掉的段落灰色划掉；上一版的批注用虚线卡片留在旁边 */
+.btn[hidden]{display:none}
+u.chg{text-decoration:underline wavy #e5533d;text-decoration-thickness:1.5px;text-underline-offset:4px;text-decoration-skip-ink:none}
+.b.mod{box-shadow:-12px 0 0 -9px #e5533d}
+.gone-b{font:13px/1.6 var(--sans);color:var(--mute);margin:-4px 0 12px;padding-left:10px;border-left:2px solid #e5533d}
+.gone-b s{text-decoration-color:#e5533d}
+.card.prev{border-style:dashed;opacity:.82;box-shadow:none;cursor:default;background:color-mix(in srgb,var(--card) 70%,var(--desk))}
+.card.prev .old{font-size:15px;line-height:1.55;white-space:pre-wrap;margin:2px 0 6px}
+</style>
+<link rel="stylesheet" href="/review-nav.css">
+<script src="/review-start.js"></script>
+<script defer src="/review-nav.js"></script>
+</head>
+<body>
+<header class="bar">
+  <div class="review-head">
+    <div class="brand"><i></i>剧本审批台</div>
+    <nav class="review-nav" data-current="script" aria-label="评审平台"></nav>
+    <div class="review-actions">
+      <button class="btn" id="copy">复制全部批注</button>
+      <a class="btn" id="export" href="#">导出文档</a>
+      <button class="btn" id="addBtn">＋ 添加剧本</button>
+    </div>
+  </div>
+  <div class="in">
+    <select id="pick" aria-label="选择剧本"></select>
+    <span class="stat" id="stat"></span>
+    <button class="btn" id="showDone" aria-pressed="false">显示已解决</button>
+    <button class="btn" id="showChg" aria-pressed="true">显示改动</button>
+  </div>
+  <form class="add" id="add">
+    <input name="mdPath" placeholder="剧本 .md 文件的本机完整路径" required>
+    <input name="title" placeholder="名字（可不填）"><input name="version" placeholder="版本，如 v1.1" style="width:120px">
+    <button class="btn" type="submit">添加</button>
+  </form>
+  <nav class="chips" id="chips" aria-label="分场"></nav>
+</header>
+<main class="wrap">
+  <article class="paper">
+    <div class="hint"><span><b>用法：</b>用鼠标划一段文字，选一支记号笔，在旁边写批注</span>
+      <span class="sw"><i style="background:var(--y)"></i>要改</span><span class="sw"><i style="background:var(--p)"></i>删掉</span><span class="sw"><i style="background:var(--g)"></i>喜欢</span><span class="sw"><i style="background:var(--b)"></i>有疑问</span><span class="sw"><u class="chg">波浪线</u>＝比上一版改过</span>
+      <span id="status">正在读取…</span></div>
+    <h1 id="title">正在打开剧本…</h1>
+    <div class="ver" id="ver"></div>
+    <div id="doc"></div>
+  </article>
+  <aside id="margin" aria-label="批注"></aside>
+</main>
+<div class="tool" id="tool" role="toolbar" aria-label="记号笔">
+  <button class="c-y" data-c="y" title="要改">改</button><button class="c-p" data-c="p" title="删掉">删</button><button class="c-g" data-c="g" title="喜欢">好</button><button class="c-b" data-c="b" title="有疑问">问</button>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const PENS={y:'要改',p:'删掉',g:'喜欢',b:'有疑问'};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let scripts=[],cur=null,blocks=[],items=[],ver=0,editing=null,showDone=false,sel=null;
+let saveT=null,writing=false,again=false,dirty=false;const gone=new Set();
+let showChg=true,prev=null,prevItems=[],chg={},oldTxt={},goneAfter={},prevMap=[];
+
+/* —— 改动留痕：和同名的上一版逐段、逐字比对 —— */
+function lcsPairs(a,b,eq){
+  const n=a.length,m=b.length,L=Array.from({length:n+1},()=>new Uint16Array(m+1));
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)L[i][j]=eq(a[i],b[j])?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+  const out=[];let i=0,j=0;
+  while(i<n&&j<m){if(eq(a[i],b[j])){out.push([i,j]);i++;j++}else if(L[i+1][j]>=L[i][j+1])i++;else j++}
+  return out;
+}
+function diffChars(a,b){
+  const keep=new Set(lcsPairs(a.split(''),b.split(''),(x,y)=>x===y).map(p=>p[1]));const out=[];let s=-1;
+  for(let j=0;j<=b.length;j++){const n=j<b.length&&!keep.has(j);if(n&&s<0)s=j;if(!n&&s>=0){out.push([s,j]);s=-1}}
+  // 两处改动之间只隔一两个字时连成一段，波浪线不碎
+  const m=[];for(const r of out){const l=m[m.length-1];if(l&&r[0]-l[1]<=2)l[1]=r[1];else m.push(r)}
+  return m;
+}
+function computeDiff(A,B){
+  chg={};oldTxt={};goneAfter={};prevMap=new Array(A.length).fill(0);
+  const P=lcsPairs(A,B,(x,y)=>x.k===y.k&&x.t===y.t);P.push([A.length,B.length]);
+  let ai=0,bi=0;
+  for(const [pa,pb] of P){
+    const ga=[],gb=[];for(let i=ai;i<pa;i++)ga.push(i);for(let j=bi;j<pb;j++)gb.push(j);
+    const k=Math.min(ga.length,gb.length);
+    for(let n=0;n<k;n++){const i=ga[n],j=gb[n];prevMap[i]=j;oldTxt[j]=A[i].t;chg[j]=diffChars(A[i].t,B[j].t)}
+    for(let n=k;n<gb.length;n++){const j=gb[n];if(B[j].k!=='hr')chg[j]=[[0,B[j].t.length]]}
+    for(let n=k;n<ga.length;n++){const i=ga[n],at=gb.length?gb[gb.length-1]:pb-1;prevMap[i]=Math.max(at,0);if(A[i].k!=='hr'&&A[i].t)(goneAfter[at]??=[]).push(A[i].t)}
+    if(pa<A.length)prevMap[pa]=pb;ai=pa+1;bi=pb+1;
+  }
+}
+function prevHTML(x){
+  const q=x.quote||'';
+  return `<article class="card prev c-${x.color}" data-pb="${prevMap[x.s[0]]??0}">
+<header><span class="tag">${PENS[x.color]}</span><span>上一版 ${esc(prev?.version||'')} 的批注</span></header>
+<blockquote>${esc(q.length>46?q.slice(0,46)+'…':q)}</blockquote>
+${x.note?`<div class="old">${esc(x.note)}</div>`:''}
+${x.reply?`<div class="reply"><b>AI 回复</b>${esc(x.reply)}</div>`:''}</article>`;
+}
+
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),1800)}
+function status(t){$('#status').textContent=t}
+async function api(path,body){
+  const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
+  const d=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(d.error||'出错了');e.status=r.status;throw e}return d;
+}
+
+function parse(md){
+  const out=[];let title='',say=false;
+  for(const raw of md.split(/\r?\n/)){
+    let l=raw.trim();if(!l) continue;l=l.replace(/`/g,'');
+    if(l.startsWith('# ')){title=l.slice(2);continue}
+    if(l.startsWith('## ')){out.push({k:'scene',t:l.slice(3)});say=false;continue}
+    if(/^-{3,}$/.test(l)){out.push({k:'hr',t:''});say=false;continue}
+    if(l.startsWith('> ')){out.push({k:'meta',t:l.slice(2)});continue}
+    const m=l.match(/^【(.+)】$/);
+    if(m){say=/台词|广播|提示音/.test(m[1]);out.push({k:say?'who':'shot',t:say?m[1].replace(/台词$/,''):m[1]});continue}
+    if(l.startsWith('- ')){out.push({k:'li',t:l.slice(2)});continue}
+    out.push({k:say?'line':'p',t:l});
+  }
+  return {title,blocks:out};
+}
+const startOf=(x,i)=>x.s[0]===i?x.s[1]:0,endOf=(x,i,n)=>x.e[0]===i?x.e[1]:n;
+const visible=()=>items.filter(x=>showDone||!x.done);
+function segs(i,text){
+  const cov=visible().filter(x=>x.s[0]<=i&&x.e[0]>=i),ch=(showChg&&chg[i])||[];if(!cov.length&&!ch.length) return esc(text);
+  const pts=new Set([0,text.length]);
+  for(const x of cov){pts.add(Math.min(startOf(x,i),text.length));pts.add(Math.min(endOf(x,i,text.length),text.length))}
+  for(const [c0,c1] of ch){pts.add(Math.min(c0,text.length));pts.add(Math.min(c1,text.length))}
+  const p=[...pts].sort((a,b)=>a-b);let h='';
+  for(let k=0;k<p.length-1;k++){
+    const a=p[k],b=p[k+1];if(a===b) continue;const piece=text.slice(a,b);
+    let inner=esc(piece);if(ch.some(([c0,c1])=>c0<=a&&c1>=b)) inner=`<u class="chg">${inner}</u>`;
+    const on=cov.filter(x=>startOf(x,i)<=a&&endOf(x,i,text.length)>=b);
+    if(!on.length){h+=inner;continue}
+    const top=on.reduce((m,x)=>(x.t||0)>(m.t||0)?x:m);
+    h+=`<mark class="hl c-${top.color}${top.done?' done':''}" data-m="${esc(top.id)}">${inner}</mark>`;
+  }
+  return h;
+}
+function sceneOf(i){for(let j=i;j>=0;j--) if(blocks[j]?.k==='scene') return blocks[j].t.split('｜')[0];return '开头'}
+function renderDoc(){
+  const g=j=>showChg&&goneAfter[j]?goneAfter[j].map(t=>`<div class="gone-b">上一版这里删掉了：<s>${esc(t)}</s></div>`).join(''):'';
+  $('#doc').innerHTML=g(-1)+blocks.map((b,i)=>(b.k==='hr'?'<hr>':`<div class="b k-${b.k}${showChg&&chg[i]?' mod':''}" data-b="${i}"${b.k==='scene'?` id="s${i}"`:''}${showChg&&oldTxt[i]!=null?` title="上一版：${esc(oldTxt[i])}"`:''}>${segs(i,b.t)}</div>`)+g(i)).join('');
+}
+function cardHTML(x){
+  const q=x.quote||'';
+  return `<article class="card c-${x.color}${x.done?' isdone':''}" data-c="${esc(x.id)}">
+<header><span class="tag">${PENS[x.color]}</span><span>${esc(sceneOf(x.s[0]))}</span></header>
+<blockquote>${esc(q.length>46?q.slice(0,46)+'…':q)}</blockquote>
+<textarea rows="1" placeholder="写批注…" aria-label="批注">${esc(x.note)}</textarea>
+${x.reply?`<div class="reply"><b>AI 回复</b>${esc(x.reply)}</div>`:''}
+<footer><button class="done">${x.done?'重新打开':'已解决'}</button><button class="del">删除</button></footer></article>`;
+}
+const wide=()=>innerWidth>=1000;
+function grow(t){t.style.height='auto';t.style.height=t.scrollHeight+'px'}
+function renderCards(){
+  let keep=null;const a=document.activeElement;
+  if(a&&a.tagName==='TEXTAREA'){const c=a.closest('.card');if(c) keep={id:c.dataset.c,s:a.selectionStart,e:a.selectionEnd}}
+  const list=visible().map(x=>({b:x.s[0],o:x.s[1],e:x.e[0],h:cardHTML(x)}));
+  if(showChg) for(const x of prevItems){const j=prevMap[x.s[0]]??0;list.push({b:j,o:-1,e:j,h:prevHTML(x)})}
+  list.sort((p,q)=>p.b-q.b||p.o-q.o);
+  $('#margin').innerHTML='';document.querySelectorAll('.inl').forEach(n=>n.remove());
+  if(wide()) $('#margin').innerHTML=list.map(z=>z.h).join('');
+  else for(const z of list){
+    const blk=document.querySelector(`#doc [data-b="${z.e}"]`);if(!blk) continue;
+    let slot=blk.nextElementSibling;
+    if(!slot||!slot.classList.contains('inl')){slot=document.createElement('div');slot.className='inl';blk.after(slot)}
+    slot.insertAdjacentHTML('beforeend',z.h);
+  }
+  document.querySelectorAll('.card textarea').forEach(grow);
+  if(keep){const t=document.querySelector(`.card[data-c="${CSS.escape(keep.id)}"] textarea`);if(t){t.focus();try{t.setSelectionRange(keep.s,keep.e)}catch(e){}}}
+  layout();
+}
+function layout(){
+  if(!wide()) return;
+  const m=$('#margin'),top0=m.getBoundingClientRect().top;let last=0;
+  for(const c of m.querySelectorAll('.card')){
+    let anchor;
+    if(c.dataset.pb!=null) anchor=document.querySelector(`#doc [data-b="${c.dataset.pb}"]`);
+    else{const x=items.find(i=>i.id===c.dataset.c);if(!x) continue;
+      anchor=document.querySelector(`#doc mark[data-m="${CSS.escape(x.id)}"]`)||document.querySelector(`#doc [data-b="${x.s[0]}"]`)}
+    const want=anchor?anchor.getBoundingClientRect().top-top0-8:last;
+    const y=Math.max(want,last);c.style.top=y+'px';last=y+c.offsetHeight+12;
+  }
+  m.style.minHeight=last+'px';
+}
+function renderStats(){const open=items.filter(x=>!x.done).length,done=items.length-open;$('#stat').textContent=items.length?`${open} 条待处理${done?` · ${done} 条已解决`:''}`:'还没有批注'}
+function renderAll(){renderDoc();renderCards();renderStats()}
+
+/* —— 保存：整份写回本机文件；AI 助手的回复写在文件里，合并时以文件为准 —— */
+const okItem=x=>x&&typeof x.id==='string'&&Array.isArray(x.s)&&Array.isArray(x.e)&&PENS[x.color];
+function norm(list){return (Array.isArray(list)?list:[]).filter(okItem).map(x=>({...x,s:x.s.map(Number),e:x.e.map(Number),note:String(x.note??''),reply:String(x.reply??''),quote:String(x.quote??''),t:Number(x.t)||0}))}
+function merge(server){
+  const loc=new Map(items.map(x=>[x.id,x])),out=[];
+  for(const x of norm(server)){if(gone.has(x.id)) continue;const l=loc.get(x.id);out.push(l?{...l,reply:x.reply}:x);loc.delete(x.id)}
+  return out.concat([...loc.values()].filter(x=>x._new));
+}
+function save(now){dirty=true;clearTimeout(saveT);saveT=setTimeout(flush,now?0:600)}
+async function flush(){
+  if(writing){again=true;return}
+  writing=true;dirty=false;
+  const body={version:ver,items:items.map(({id,s,e,quote,color,note,done,t})=>({id,s,e,quote,color,note,done:!!done,t}))};
+  try{
+    let d;
+    try{d=await api(`/api/script/${cur.id}/notes`,body)}
+    catch(e){if(e.status!==409) throw e;const srv=await api(`/api/script/${cur.id}/notes`);ver=srv.version;items=merge(srv.items);body.version=ver;body.items=items.map(({id,s,e,quote,color,note,done,t})=>({id,s,e,quote,color,note,done:!!done,t}));d=await api(`/api/script/${cur.id}/notes`,body)}
+    ver=d.version;const r=new Map(norm(d.items).map(x=>[x.id,x.reply]));items.forEach(x=>{x.reply=r.get(x.id)??x.reply;delete x._new});
+    status('已保存到本机 · AI 助手可直接读取');
+  }catch(e){status('保存失败：'+e.message+'（几秒后自动重试）');toast('批注没存上：'+e.message);dirty=true;setTimeout(()=>save(true),4000)}
+  writing=false;if(again){again=false;flush()}
+}
+async function poll(){
+  if(!cur||dirty||writing||editing) return;
+  try{const d=await api(`/api/script/${cur.id}/notes`);if(d.version>ver&&!dirty&&!writing&&!editing){ver=d.version;items=norm(d.items);renderAll()}}catch(e){}
+}
+setInterval(poll,8000);
+
+async function open(id){
+  cur=scripts.find(s=>s.id===id)||scripts[0];if(!cur) return;
+  $('#pick').value=cur.id;reviewStart.show('script',cur.id);
+  $('#export').href=`/api/script/${cur.id}/export`;
+  $('#title').textContent='正在打开剧本…';$('#doc').innerHTML='';items=[];ver=0;
+  try{const r=await fetch(`/api/script/${cur.id}/text`,{cache:'no-store'});if(!r.ok) throw 0;const p=parse(await r.text());blocks=p.blocks;$('#title').textContent=p.title||cur.title}
+  catch(e){$('#title').textContent='剧本文件打不开：'+cur.mdPath;blocks=[]}
+  prev=null;prevItems=[];chg={};oldTxt={};goneAfter={};prevMap=[];
+  const me=scripts.findIndex(s=>s.id===cur.id);
+  // 列表是从新到旧排的，所以“上一版”是往后找到的第一个同名剧本
+  for(let k=me+1;k<scripts.length;k++) if(scripts[k].title===cur.title&&scripts[k].available){prev=scripts[k];break}
+  if(prev&&blocks.length){
+    try{const r=await fetch(`/api/script/${prev.id}/text`,{cache:'no-store'});if(!r.ok) throw 0;computeDiff(parse(await r.text()).blocks,blocks);
+      const d=await api(`/api/script/${prev.id}/notes`);prevItems=norm(d.items).filter(x=>!x.done)}
+    catch(e){prev=null;prevItems=[];chg={};oldTxt={};goneAfter={};prevMap=[]}
+  }
+  $('#showChg').hidden=!prev;
+  $('#ver').textContent=[cur.version,cur.date,cur.mdPath,prev?`和上一版 ${prev.version} 对比中`:''].filter(Boolean).join(' · ');
+  $('#chips').innerHTML=blocks.map((b,i)=>b.k==='scene'?`<a href="#s${i}" data-go="s${i}">${esc(b.t.split('｜')[0])}</a>`:'').join('');
+  try{const d=await api(`/api/script/${cur.id}/notes`);ver=d.version;items=norm(d.items);status('批注自动保存到本机')}
+  catch(e){status('读取批注失败：'+e.message)}
+  renderAll();
+  if(blocks.length&&cur.id===id){window.cockpitPendingReview=cur;window.cockpitReviewReady?.(cur)}
+}
+
+/* —— 划线 —— */
+function pt(node,off){
+  const el=node.nodeType===1?node:node.parentElement;const blk=el&&el.closest('#doc [data-b]');if(!blk) return null;
+  const r=document.createRange();r.setStart(blk,0);try{r.setEnd(node,off)}catch(e){return null}
+  return [+blk.dataset.b,r.toString().length];
+}
+function quoteOf(s,e){let q='';for(let i=s[0];i<=e[0];i++){const t=blocks[i]?.t||'';q+=(q?' / ':'')+t.slice(i===s[0]?s[1]:0,i===e[0]?e[1]:t.length)}return q}
+function checkSel(){
+  const tool=$('#tool'),S=getSelection();
+  if(!S.rangeCount||S.isCollapsed){tool.classList.remove('on');sel=null;return}
+  const r=S.getRangeAt(0),s=pt(r.startContainer,r.startOffset),e=pt(r.endContainer,r.endOffset);
+  if(!s||!e||s[0]>e[0]||(s[0]===e[0]&&s[1]>=e[1])){tool.classList.remove('on');sel=null;return}
+  sel={s,e};const rc=r.getBoundingClientRect();tool.classList.add('on');
+  const w=tool.offsetWidth,h=tool.offsetHeight;
+  tool.style.left=Math.max(8,Math.min(innerWidth-w-8,rc.left+rc.width/2-w/2))+'px';
+  tool.style.top=(rc.top-h-10<70?rc.bottom+10:rc.top-h-10)+'px';
+}
+let selT=null;document.addEventListener('selectionchange',()=>{clearTimeout(selT);selT=setTimeout(checkSel,180)});
+$('#tool').addEventListener('mousedown',e=>e.preventDefault());
+$('#tool').addEventListener('click',e=>{
+  const c=e.target.closest('button')?.dataset.c;if(!c||!sel) return;
+  const x={id:'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),s:sel.s,e:sel.e,quote:quoteOf(sel.s,sel.e),color:c,note:'',reply:'',done:false,t:Date.now(),_new:true};
+  items.push(x);getSelection().removeAllRanges();$('#tool').classList.remove('on');sel=null;
+  save(true);renderAll();focusCard(x.id,true);
+});
+function focusCard(id,edit){
+  document.querySelectorAll('.card.active').forEach(c=>c.classList.remove('active'));
+  const c=document.querySelector(`.card[data-c="${CSS.escape(id)}"]`);if(!c) return;
+  c.classList.add('active');c.scrollIntoView({block:'nearest',behavior:'smooth'});
+  if(edit) c.querySelector('textarea').focus({preventScroll:true});
+}
+document.addEventListener('input',e=>{
+  const t=e.target;if(t.tagName!=='TEXTAREA') return;const c=t.closest('.card');if(!c) return;
+  const x=items.find(i=>i.id===c.dataset.c);if(!x) return;x.note=t.value;editing=x.id;grow(t);layout();save();
+});
+document.addEventListener('focusin',e=>{const c=e.target.closest?.('.card');if(c&&e.target.tagName==='TEXTAREA'){editing=c.dataset.c;focusCard(c.dataset.c)}});
+document.addEventListener('focusout',e=>{if(e.target.tagName==='TEXTAREA'){editing=null;if(dirty) save(true)}});
+document.addEventListener('click',e=>{
+  const m=e.target.closest('mark.hl');if(m&&getSelection().isCollapsed){focusCard(m.dataset.m,true);return}
+  const go=e.target.closest('[data-go]');if(go){e.preventDefault();document.getElementById(go.dataset.go)?.scrollIntoView({behavior:'smooth'});return}
+  const c=e.target.closest('.card');if(!c) return;const x=items.find(i=>i.id===c.dataset.c);if(!x) return;
+  if(!e.target.closest('button,textarea')){c.querySelector('textarea').focus();return}
+  if(e.target.closest('.done')){x.done=!x.done;save(true);renderAll();toast(x.done?'标记为已解决':'重新打开了')}
+  else if(e.target.closest('.del')){
+    const b=e.target.closest('.del');
+    if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='确定删除？';setTimeout(()=>{b.classList.remove('armed');b.textContent='删除'},3000);return}
+    gone.add(x.id);items=items.filter(i=>i.id!==x.id);save(true);renderAll();toast('删掉了这条批注（历史里还留着）');
+  }
+});
+document.addEventListener('mouseover',e=>{
+  const c=e.target.closest?.('.card');document.querySelectorAll('mark.glow').forEach(m=>m.classList.remove('glow'));
+  if(c) document.querySelectorAll(`mark[data-m="${CSS.escape(c.dataset.c)}"]`).forEach(m=>m.classList.add('glow'));
+});
+
+$('#pick').addEventListener('change',e=>open(e.target.value));
+$('#showDone').addEventListener('click',e=>{showDone=!showDone;e.currentTarget.setAttribute('aria-pressed',showDone);renderAll()});
+$('#showChg').addEventListener('click',e=>{showChg=!showChg;e.currentTarget.setAttribute('aria-pressed',showChg);renderAll()});
+$('#copy').addEventListener('click',async()=>{
+  const list=items.slice().sort((p,q)=>p.s[0]-q.s[0]||p.s[1]-q.s[1]);
+  const txt=`${cur?.title||''} ${cur?.version||''} 批注\n\n`+list.map((x,n)=>`${n+1}. ${sceneOf(x.s[0])}｜${PENS[x.color]}${x.done?'（已解决）':''}\n   「${x.quote}」\n   ${x.note||'（没写字）'}`).join('\n\n');
+  try{await navigator.clipboard.writeText(txt);toast('批注已复制')}catch(e){toast('复制失败')}
+});
+$('#addBtn').addEventListener('click',()=>{$('#add').classList.toggle('on');$('#add [name=mdPath]').focus()});
+$('#add').addEventListener('submit',async e=>{
+  e.preventDefault();const f=new FormData(e.target);
+  try{const s=await api('/api/scripts',Object.fromEntries(f));await loadList();open(s.id);e.target.reset();$('#add').classList.remove('on');toast('剧本已添加')}
+  catch(err){toast(err.message)}
+});
+new ResizeObserver(()=>layout()).observe($('#doc'));
+let rw=wide();addEventListener('resize',()=>{if(wide()!==rw){rw=wide();renderCards()}else layout()});
+async function loadList(){
+  try{scripts=(await api('/api/scripts')).scripts}catch(e){scripts=[]}
+  const latest=reviewStart.choose(scripts,'script',s=>s.available);
+  $('#pick').innerHTML=scripts.map(s=>`<option value="${esc(s.id)}">${esc(s.title)} ${esc(s.version)}${s.openCount?`（${s.openCount}）`:''}</option>`).join('');
+  return latest;
+}
+reviewStart.onReturn(()=>!dirty&&!writing&&!editing);
+(async()=>{
+  const latest=await loadList();
+  if(!scripts.length){$('#title').textContent='还没有剧本，点“＋ 添加剧本”';return}
+  open(latest.id);
+})();
+}
+</script>
+</body>
+</html>
